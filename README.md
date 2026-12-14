@@ -1,5 +1,16 @@
 # error-agent
 
+## このリポジトリについて
+
+本番で起きた500系エラーを受け取り、重複をまとめて保存するためのAPIです。最初の連携先は [Buildlog](https://github.com/kikudesuyo/buildlog) です。
+
+- Buildlogで500エラーが起きると、エラー内容がこのAPIに送られます。
+- 認証を確認し、パスワードやメールアドレスなどの機密らしい値を伏せ字にして、PostgreSQLに保存します。
+- 同じエラーが何度も届いても行は増やさず、発生回数だけ増やします。
+- 将来は、保存したエラーをもとにAIが原因調査・Issue作成・修正PR作成まで行う構想です。今はその前段の「受け取って記録する」部分だけで、調査やPR作成はまだありません。
+
+以降は技術的な説明です(英語)。
+
 `error-agent` is an open-source Go service under Apache-2.0 that receives production error events and stores them for later investigation. Buildlog is the first integration target. The initial deployment target is Google Cloud Run.
 
 This initial version provides authenticated event intake, input validation, redaction of common secrets, and PostgreSQL-backed deduplication. Automated code investigation and pull request creation are outside the current scope.
