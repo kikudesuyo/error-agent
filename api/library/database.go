@@ -2,7 +2,7 @@
 package library
 
 import (
-	"database/sql"
+	"context"
 	"fmt"
 	"net/url"
 	"strings"
@@ -61,12 +61,12 @@ func ValidateIngestToken(token string) error {
 }
 
 // PingDatabase verifies database connectivity for readiness checks.
-func PingDatabase(db *gorm.DB) error {
+func PingDatabase(ctx context.Context, db *gorm.DB) error {
 	sqlDB, err := db.DB()
 	if err != nil {
 		return fmt.Errorf("get PostgreSQL connection pool: %w", err)
 	}
-	return ping(sqlDB)
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	return sqlDB.PingContext(ctx)
 }
-
-func ping(db *sql.DB) error { return db.Ping() }

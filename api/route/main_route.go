@@ -18,11 +18,14 @@ func NewMainRoute(db *gorm.DB, ingestToken string) http.Handler {
 	errorEventRepository := repository.NewErrorEventPostgresRepository(db)
 	errorEventService := service.NewErrorEventService(errorEventRepository)
 	errorEventHandler := v1.NewErrorEventHandler(errorEventService)
-	router.Get("/healthz", func(writer http.ResponseWriter, _ *http.Request) {
+	health := func(writer http.ResponseWriter, _ *http.Request) {
 		writer.WriteHeader(http.StatusOK)
-	})
-	router.Get("/readyz", func(writer http.ResponseWriter, _ *http.Request) {
-		if err := library.PingDatabase(db); err != nil {
+	}
+	router.Get("/healthz", health)
+	// Cloud Run は /healthz を予約しているため、本番の監視にはこちらを使う。
+	router.Get("/health", health)
+	router.Get("/readyz", func(writer http.ResponseWriter, request *http.Request) {
+		if err := library.PingDatabase(request.Context(), db); err != nil {
 			http.Error(writer, "not ready", http.StatusServiceUnavailable)
 			return
 		}
