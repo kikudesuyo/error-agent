@@ -14,10 +14,14 @@ import (
 
 var (
 	cookiePattern = regexp.MustCompile(`(?i)\b(cookie|set-cookie)\b\s*[:=][^\r\n]*`)
-	secretPattern = regexp.MustCompile(`(?i)\b(authorization|proxy-authorization|password|passwd|secret|client[_-]?secret|access[_-]?token|refresh[_-]?token|token|api[_-]?key|private[_-]?key)\b\s*[:=]\s*([^\s,;]+)`)
-	bearerPattern = regexp.MustCompile(`(?i)\bBearer\s+[A-Za-z0-9._~+/=-]+`)
-	emailPattern  = regexp.MustCompile(`(?i)\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b`)
-	phonePattern  = regexp.MustCompile(`\+?\d[\d .()-]{8,}\d`)
+	// キーと値の引用符を許し、JSON 形式 ("password":"x") も伏せる。
+	secretPattern = regexp.MustCompile(`(?i)\b(password|passwd|secret|client[_-]?secret|access[_-]?token|refresh[_-]?token|token|api[_-]?key|private[_-]?key)\b(["']?\s*[:=]\s*)("[^"\r\n]*"|'[^'\r\n]*'|[^\s,;"'}]+)`)
+	// Authorization は方式 (Basic など) の後ろの値まで伏せる。
+	authorizationPattern = regexp.MustCompile(`(?i)\b(authorization|proxy-authorization)\b["']?\s*[:=]\s*["']?(?:(?:basic|bearer|token|digest|apikey)\s+)?[^\s,;"'}]+`)
+	bearerPattern        = regexp.MustCompile(`(?i)\bBearer\s+[A-Za-z0-9._~+/=-]+`)
+	urlCredentialPattern = regexp.MustCompile(`(?i)\b([a-z][a-z0-9+.-]*://)[^\s/@"']+:[^\s/@"']+@`)
+	emailPattern         = regexp.MustCompile(`(?i)\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b`)
+	phonePattern         = regexp.MustCompile(`\+?\d[\d .()-]{8,}\d`)
 )
 
 // ErrorEventStore persists an error event once per fingerprint.
@@ -56,19 +60,29 @@ func redactEvent(request entity.PostErrorEventRequest) entity.ErrorEvent {
 		Method:      request.Method,
 		URL:         parsedURL,
 		Path:        redactText(request.Path),
-		ErrorType:   redactText(request.ErrorType),
+		ErrorType:   truncate(redactText(request.ErrorType), 128),
 		Message:     redactText(request.Message),
 		Stack:       redactText(request.Stack),
 		CommitSHA:   request.CommitSHA,
 		CFRay:       request.CFRay,
-		UserAgent:   redactText(request.UserAgent),
+		UserAgent:   truncate(redactText(request.UserAgent), 1024),
 	}
+}
+
+func truncate(value string, max int) string {
+	runes := []rune(value)
+	if len(runes) <= max {
+		return value
+	}
+	return string(runes[:max])
 }
 
 func redactText(value string) string {
 	value = cookiePattern.ReplaceAllString(value, "$1=[REDACTED]")
 	value = bearerPattern.ReplaceAllString(value, "Bearer [REDACTED]")
-	value = secretPattern.ReplaceAllString(value, "$1=[REDACTED]")
+	value = authorizationPattern.ReplaceAllString(value, "$1=[REDACTED]")
+	value = urlCredentialPattern.ReplaceAllString(value, "${1}[REDACTED]@")
+	value = secretPattern.ReplaceAllString(value, "${1}${2}[REDACTED]")
 	value = emailPattern.ReplaceAllString(value, "[REDACTED_EMAIL]")
 	return phonePattern.ReplaceAllString(value, "[REDACTED_PHONE]")
 }
