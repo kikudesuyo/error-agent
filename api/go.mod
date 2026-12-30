@@ -3,8 +3,8 @@ module github.com/kikudesuyo/error-agent/api
 go 1.27
 
 require (
-	github.com/go-chi/chi/v5 v5.3.1
-	gorm.io/driver/postgres v1.6.2
+	github.com/go-chi/chi/v5 v5.5.0
+	gorm.io/driver/postgres v1.6.3
 	gorm.io/gorm v1.31.2
 )
 
